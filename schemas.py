@@ -1,5 +1,7 @@
-from typing import Literal
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 BusinessType = Literal[
     "importer", "distributor", "wholesaler", "retailer", "brand",
@@ -14,6 +16,66 @@ class ICP(BaseModel):
     target_customer_types: list[str]
     exclude: list[str] = []
     product_keywords: list[str] = []
+
+
+def _check_profile_id(value: str) -> str:
+    if value in {"con", "prn", "aux", "nul"} or (
+        len(value) == 4 and value[:3] in {"com", "lpt"} and value[3].isdigit()
+    ):
+        raise ValueError("档案 ID 不能使用系统保留文件名")
+    return value
+
+
+ProfileId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$"), AfterValidator(_check_profile_id)]
+ProfileText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+BusinessMode = Literal["oem", "odm", "wholesale", "brand_distribution"]
+
+
+class ProductProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product_id: ProfileId
+    name: ProfileText
+    category: ProfileText | None = None
+    keywords: list[ProfileText] = Field(default_factory=list)
+    specifications: dict[ProfileText, ProfileText] = Field(default_factory=dict)
+    customization_capabilities: list[ProfileText] = Field(default_factory=list)
+
+
+class _SupplierDetails(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    supplier_id: ProfileId
+    supplier_name: ProfileText
+    supply_capabilities: list[ProfileText] = Field(default_factory=list)
+    target_markets: list[ProfileText] = Field(min_length=1)
+    target_customer_types: list[ProfileText] = Field(min_length=1)
+    exclusions: list[ProfileText] = Field(default_factory=list)
+
+
+class SupplierProfile(_SupplierDetails):
+    business_models: list[BusinessMode] = Field(min_length=1)
+    products: list[ProductProfile] = Field(min_length=1)
+
+    @field_validator("business_models")
+    @classmethod
+    def unique_business_modes(cls, modes: list[BusinessMode]) -> list[BusinessMode]:
+        if len(modes) != len(set(modes)):
+            raise PydanticCustomError("duplicate_business_mode", "合作模式必须唯一")
+        return modes
+
+    @field_validator("products")
+    @classmethod
+    def unique_product_ids(cls, products: list[ProductProfile]) -> list[ProductProfile]:
+        if len({p.product_id for p in products}) != len(products):
+            raise ValueError("同一供应商的 product_id 必须唯一")
+        return products
+
+
+class ResearchContext(_SupplierDetails):
+    """本次研究使用的档案快照，仅包含选中的产品及模式。"""
+    product: ProductProfile
+    mode: BusinessMode
 
 
 class Evidence(BaseModel):
@@ -44,6 +106,11 @@ class EvidenceCheck(BaseModel):
 
 class ResearchResult(BaseModel):
     url: str
+    # 旧版结果缺少这些字段，仍可反序列化。
+    supplier_id: str | None = None
+    product_id: str | None = None
+    run_id: str | None = None
+    context: ResearchContext | ICP | None = None
     profile: CompanyProfile | None = None
     contact_emails: list[str] = []
     pages_fetched: list[str] = []

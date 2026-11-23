@@ -1,0 +1,25 @@
+{
+  "supplier_id": "demo-tents",
+  "supplier_name": "示例山谷帐篷厂（虚构）",
+  "business_models": ["oem", "odm"],
+  "supply_capabilities": ["缝制", "接缝压胶", "样品开发"],
+  "target_markets": ["Germany"],
+  "target_customer_types": ["brand", "importer"],
+  "exclusions": ["仅提供租赁服务的企业"],
+  "products": [
+    {
+      "product_id": "family",
+      "name": "家庭露营帐篷",
+      "category": "露营帐篷",
+      "keywords": ["family tent", "Familienzelt"],
+      "specifications": {"容量": "4 人"},
+      "customization_capabilities": ["定制帐布颜色"]
+    },
+    {
+      "product_id": "compact",
+      "name": "轻量徒步帐篷",
+      "keywords": ["backpacking tent"],
+      "specifications": {"重量": "1.8 kg"}
+    }
+  ]
+}

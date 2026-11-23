@@ -1,0 +1,24 @@
+{
+  "supplier_id": "demo-led",
+  "supplier_name": "示例星港照明（虚构）",
+  "business_models": ["wholesale", "brand_distribution"],
+  "supply_capabilities": ["成品库存", "渠道陈列支持"],
+  "target_markets": ["France"],
+  "target_customer_types": ["distributor", "wholesaler"],
+  "exclusions": ["仅承接电气安装服务的企业"],
+  "products": [
+    {
+      "product_id": "compact",
+      "name": "紧凑型 LED 筒灯",
+      "category": "室内照明",
+      "keywords": ["LED downlight", "spot encastré"],
+      "specifications": {"功率": "9 W", "色温": "3000 K"}
+    },
+    {
+      "product_id": "flood",
+      "name": "户外 LED 泛光灯",
+      "keywords": ["projecteur LED"],
+      "specifications": {"防护等级": "IP65"}
+    }
+  ]
+}

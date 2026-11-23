@@ -7,3 +7,6 @@ __pycache__/
 .venv/
 data/discovered/
 data/evaluation/*.xlsx
+profiles/*.json
+!profiles/demo-tents.json
+!profiles/demo-led.json
