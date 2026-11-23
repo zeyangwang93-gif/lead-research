@@ -1,4 +1,5 @@
 """加载 profiles/<supplier_id>.json，并选择一次调研需要的档案内容。"""
+import argparse
 from pathlib import Path
 from typing import TypeVar
 
@@ -70,3 +71,24 @@ def load_context(supplier_id: str, product_id: str, mode: str | None = None,
         raise ProfileConfigError("--mode (invalid_mode)：请选择该供应商 business_models 中的一种模式")
     return ResearchContext(**supplier.model_dump(exclude={"products", "business_models"}),
                            product=product, mode=mode)
+
+
+def add_profile_arguments(parser: argparse.ArgumentParser) -> None:
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--icp", help="旧版 ICP 文件，默认 icp.json")
+    source.add_argument("--supplier", help="供应商 ID，对应 profiles/<ID>.json")
+    parser.add_argument("--product", help="该供应商下的产品 ID")
+    parser.add_argument("--mode", help="合作模式；仅支持一种模式的供应商可省略")
+
+
+def resolve_cli_context(parser: argparse.ArgumentParser, args: argparse.Namespace) -> ICP | ResearchContext:
+    if args.supplier is None and (args.product is not None or args.mode is not None):
+        parser.error("--product 和 --mode 需要 --supplier")
+    if args.supplier is not None and args.product is None:
+        parser.error("--supplier 需要 --product")
+    try:
+        if args.supplier is not None:
+            return load_context(args.supplier, args.product, args.mode)
+        return load_icp(args.icp or "icp.json")
+    except ProfileConfigError as error:
+        parser.error(str(error))

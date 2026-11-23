@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import config
 from fetcher import Page, _host
-from llm import LLMOutputError, LLMResult, call_structured
+from llm import LLMOutputError, LLMResult, LLMUsage, call_structured
 from schemas import ICP, CompanyProfile, EvidenceCheck, ResearchContext
 
 PROMPT_VERSION = "v2"
@@ -99,10 +99,12 @@ def _save_raw(url: str, err: LLMOutputError, attempt: int, raw_dir: Path | None)
 
 
 def analyze(icp: ICP | ResearchContext, pages: list[Page], model: str | None = None,
-            *, raw_dir: Path | None = None
+            *, raw_dir: Path | None = None, usage: LLMUsage | None = None
             ) -> tuple[CompanyProfile, EvidenceCheck, LLMResult]:
     user = build_user_prompt(icp, pages)
-    in_tok = out_tok = 0  # 累计所有尝试的 token
+    if usage is None:
+        usage = LLMUsage()
+    schema = CompanyProfile.model_json_schema()
     for attempt in range(1, config.LLM_RETRIES + 2):
         try:
             llm = call_structured(
@@ -110,25 +112,29 @@ def analyze(icp: ICP | ResearchContext, pages: list[Page], model: str | None = N
                 user=user,
                 tool_name="record_company_profile",
                 tool_desc="记录对这家公司的结构化分析结果",
-                schema=CompanyProfile.model_json_schema(),
+                schema=schema,
                 model=model,
             )
+        except LLMOutputError as e:
+            usage.record(e)
+            failure = e
+        except Exception:
+            usage.record(None)
+            raise
+        else:
+            usage.record(llm)
             try:
                 profile = CompanyProfile.model_validate(llm.data)
             except ValidationError as e:
-                raise LLMOutputError(f"ValidationError: {e}", llm.raw_text, llm.finish_reason,
-                                     llm.output_tokens, llm.input_tokens) from e
-        except LLMOutputError as e:
-            in_tok += e.input_tokens
-            out_tok += e.output_tokens
-            _save_raw(pages[0].url, e, attempt, raw_dir)
-            if attempt > config.LLM_RETRIES:
-                e.attempts, e.total_input_tokens, e.total_output_tokens = attempt, in_tok, out_tok
-                raise
-            continue
-        in_tok += llm.input_tokens
-        out_tok += llm.output_tokens
-        llm.input_tokens, llm.output_tokens, llm.attempts = in_tok, out_tok, attempt
-        break
-    profile, check = verify(profile, pages)
-    return profile, check, llm
+                failure = LLMOutputError(f"ValidationError: {e}", llm.raw_text, llm.finish_reason,
+                                         llm.output_tokens, llm.input_tokens)
+            else:
+                profile, check = verify(profile, pages)
+                llm.input_tokens, llm.output_tokens, llm.attempts = usage.input_tokens, usage.output_tokens, usage.attempts
+                return profile, check, llm
+        _save_raw(pages[0].url, failure, attempt, raw_dir)
+        if attempt > config.LLM_RETRIES:
+            failure.attempts = usage.attempts
+            failure.total_input_tokens = usage.input_tokens
+            failure.total_output_tokens = usage.output_tokens
+            raise failure
