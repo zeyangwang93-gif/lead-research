@@ -16,7 +16,7 @@ LINK_GROUPS = {
               "unternehmen", "quienes-somos", "empresa", "chi-siamo", "azienda", "a-propos", "qui-sommes"],
     "products": ["product", "produkt", "producto", "prodotti", "produit", "catalog", "brands", "range", "sortiment"],
     "trade": ["import", "distribut", "wholesale", "sourcing", "dealer", "stockist", "händler", "b2b"],
-    "contact": ["contact", "kontakt", "contacto", "contatti", "impressum", "imprint"],
+    "contact": ["contact", "kontakt", "contacto", "contatti"],
 }
 SKIP_EXT = (".pdf", ".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp", ".zip", ".mp4",
             ".doc", ".docx", ".xls", ".xlsx")
@@ -29,6 +29,7 @@ class Page:
     url: str
     title: str
     text: str
+    requested_url: str | None = None
 
 
 @dataclass
@@ -93,13 +94,13 @@ def _get(client, robots, url: str, res: FetchResult) -> tuple[str, str] | None:
     return str(r.url), html
 
 
-def _to_page(url: str, html: str) -> Page:
+def _to_page(url: str, html: str, requested_url: str) -> Page:
     soup = BeautifulSoup(html, "lxml")
     title = soup.title.get_text(strip=True) if soup.title else ""
     for tag in soup(["script", "style", "noscript", "svg", "iframe"]):
         tag.decompose()
     text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
-    return Page(url=url, title=title, text=text[: config.MAX_CHARS_PER_PAGE])
+    return Page(url=url, title=title, text=text, requested_url=requested_url)
 
 
 def _pick_links(html: str, base_url: str, limit: int, product_keywords: list[str] | None = None) -> list[str]:
@@ -145,9 +146,9 @@ def fetch_site(url: str, product_keywords: list[str] | None = None) -> FetchResu
         if home is None:
             return res
         final_url, html = home
-        res.pages.append(_to_page(final_url, html))
+        res.pages.append(_to_page(final_url, html, url))
         for link in _pick_links(html, final_url, config.MAX_PAGES - 1, product_keywords):
             got = _get(client, robots, link, res)
             if got:
-                res.pages.append(_to_page(*got))
+                res.pages.append(_to_page(*got, requested_url=link))
     return res

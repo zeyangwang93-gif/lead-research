@@ -1,6 +1,39 @@
-# Lead Research：外贸获客 Agent · 第 1 周
+# Lead Research
 
-输入一个公司官网，输出这家公司是否是潜在买家的结构化分析，每条判断附原文证据。附带评估脚本，用标注集统计准确率、成本和耗时。
+Lead Research 是通用外贸客户开发 Agent。潜客搜索按当前供应商的产品目录、所选国家、客户类型、目标企业数和美元预算运行。每轮的原始查询、产品与本地角色用词、市场、目标缺口和预算保存在 `campaign_waves`，恢复任务时使用已保存计划。
+
+市场别名、当地语言、经营角色和企业登记识别规则在 `resources/search_markets.json` 中配置。目录的品类名称可用 `catalogue.category_language` 标记语言。供应商目录可通过 `catalogue.search_terms` 和 `catalogue.search_features` 按语言提供产品词和特征，例如 `{"en": ["outdoor tent"], "fr": ["tente de camping"]}`。已有类别词可复用 `resources/category_terms.json`。界面支持选择整个目录或单一型号，以及一个或多个目标国家。
+
+为供应商按产品、市场和合作模式发现值得调查的企业。初筛输出业务标签、支撑和反向事实 ID、关键缺口及下一步动作。正式销售推荐当前为 `requires_review`。
+
+## 批量入口
+
+下面的第一条命令使用已有候选，最多发起两次初筛模型请求。每次成功的批量抽取使用一次请求。默认深研数和自动补证页数均为零。
+
+```bash
+python discover.py --supplier demo-led --product compact --mode brand_distribution --candidates seeds.csv --batch-size 10 --max-screen-calls 2
+python discover.py --supplier demo-led --product compact --mode brand_distribution --batch-size 10 --resume-screen results/runs/demo-led/compact/RUN_ID
+```
+
+省略 `--candidates` 会生成查询并执行搜索。初筛调用上限只控制初筛。显式开启 `--max-research` 和 `--max-attempts` 后，只有策略动作 `research` 能进入深研。历史 ICP 仍通过 `--icp` 使用。旧 CSV 缺少命中 URL 时，来源字段保存为空。
+
+## 证据、成本与恢复
+
+- `candidates_*.csv` 的 `search_hits` 保存每次命中的查询、目标市场、原始 URL、标题、摘要和排名。每家最多取三个不同快照送模型，每个标题和摘要各截取 300 字符。单批抽取材料上限 128 KiB，单次输出上限 4,000 Token，截断后停止原样重发。查询的目标市场仅用于检索。
+- `prescreen.sqlite3` 随场景运行归档。`candidates` 表用 `input_hash` 和 `candidate_id` 关联线索 CSV，`artifact` 包含原始来源、片段偏移、事实、未通过的条目和策略决策。`batches` 记录执行状态，`calls` 按批次请求记录已知用量与可估算美元费用，未知值为 NULL。共享请求只计一次。`stages` 记录搜索汇总及每个深研结果的运行 ID、错误和用量。
+- 使用原档案、原批次大小及归档候选恢复。已完成批次直接读取本地结果，含技术错误的终态亦可复查。遇到发出状态不明的批次会停止，需先核对账本。恢复范围是初筛，搜索和深研的中途恢复留待后续。
+- `facts.verify_claims` 分别检查来源、片段位置、主体与关系。`needs_review` 的事实保留供复查。`policy.decide` 根据场景和有效事实重算。市场未知可建议检查配送范围；仅有产品线索可暂缓。`followup.plan_page` 为指定缺口选至多一个已有同站 URL，`incorporate_page` 接受页面快照及事实，与原有事实合并，并保留撤销记录。这两个接口均可离线使用。
+- 深研从支持判断的原始页面开始，按运行保存抓取快照。当前深研导出描述性主角色和逐字引文，评分、置信度及阈值预测留空。恢复正式推荐前，需将深研事实逐项绑定到评分，并在独立标注样本上检查关系方向和证据撤销效果。
+
+完整离线回归使用项目的 unittest 入口。将下例中的项目目录换成本机绝对路径，为每次运行选择新的验收子目录。
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 tools/run_offline_tests.py --workspace C:\projects\lead-research\results\ui_acceptance\offline-001
+```
+
+该入口阻止外部网络请求，测试写入独立工作区。完整历史回放还需本地供应商目录、搜索摘要、已归档的 SQLite 工作区和批次复核资料。公开仓库仅提供相关代码和测试。新的通用市场测试可使用同一入口并加上 `--pattern test_market_search.py`，测试会自行建立样本数据。
+
+下文记录早期单站原型和历史评估口径。
 
 ## 快速开始
 

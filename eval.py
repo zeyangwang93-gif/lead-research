@@ -26,30 +26,20 @@ def main():
     with ThreadPoolExecutor(args.workers) as ex:
         results = list(ex.map(lambda r: research_company(r["url"], icp, args.model), rows))
 
-    tp = fp = fn = tn = failed = 0
+    failed = 0
     ev_total = ev_bad = 0
     out_rows = []
     for row, res in zip(rows, results):
         label = int(row["label"])
         p = res.profile
-        pred = None if p is None else int(p.match_score >= args.threshold)
-        if pred is None:
+        if p is None:
             failed += 1
-        elif pred and label:
-            tp += 1
-        elif pred and not label:
-            fp += 1
-        elif not pred and label:
-            fn += 1
-        else:
-            tn += 1
         if res.evidence_check:
             ev_total += res.evidence_check.total
             ev_bad += res.evidence_check.bad_url + res.evidence_check.quote_not_found
         out_rows.append({
             "url": res.url, "label": label,
-            "score": p.match_score if p else "", "pred": "" if pred is None else pred,
-            "correct": "" if pred is None else int(pred == label),
+            "score": "", "pred": "", "correct": "", "recommendation_status": res.recommendation_status,
             "business_type": p.business_type if p else "",
             "confidence": p.confidence if p else "",
             "reasons": " | ".join(p.match_reasons) if p else "",
@@ -62,21 +52,19 @@ def main():
         })
 
     done = len(rows) - failed
-    precision = tp / (tp + fp) if tp + fp else 0.0
-    recall = tp / (tp + fn) if tp + fn else 0.0
-    accuracy = (tp + tn) / done if done else 0.0
     ok = [r for r in results if r.profile]
     avg = lambda xs: sum(xs) / len(xs) if xs else 0.0
 
     print(f"\n=== 评估结果 [{args.tag}] 阈值={args.threshold} ===")
     print(f"样本 {len(rows)}，成功 {done}，失败 {failed}")
-    print(f"准确率 {accuracy:.1%}  精确率 {precision:.1%}  召回率 {recall:.1%}")
-    print(f"TP={tp} FP={fp} FN={fn} TN={tn}")
+    print("正式销售判断待复核，准确率、精确率、召回率 N/A")
     print(f"引用可核验率 {1 - ev_bad / ev_total:.1%}" if ev_total else "引用可核验率 N/A")
     print(f"平均 tokens 输入 {avg([r.input_tokens for r in ok]):.0f} / 输出 {avg([r.output_tokens for r in ok]):.0f}")
     called = [r.llm_attempts for r in results if r.llm_attempts]
     print(f"用到重试的公司数 {sum(a > 1 for a in called)}  平均调用次数 {avg(called):.2f}")
-    print(f"平均成本 {avg([r.cost for r in ok]):.4f}  平均耗时 {avg([r.latency_s for r in results]):.1f}s")
+    costs = [r.cost for r in ok if r.cost is not None]
+    mean_cost = f"{avg(costs):.4f}" if costs else "N/A"
+    print(f"已知平均成本 {mean_cost}；平均耗时 {avg([r.latency_s for r in results]):.1f}s")
 
     out = Path("results") / f"eval_{args.tag}_{time.strftime('%Y%m%d_%H%M%S')}.csv"
     out.parent.mkdir(exist_ok=True)
@@ -84,7 +72,7 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(out_rows[0].keys()))
         w.writeheader()
         w.writerows(out_rows)
-    print(f"明细已保存到 {out}（重点看 correct=0 的行）")
+    print(f"明细已保存到 {out}")
 
 
 if __name__ == "__main__":

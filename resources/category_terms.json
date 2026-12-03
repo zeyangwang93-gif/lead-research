@@ -1,0 +1,11 @@
+{
+  "pool-cleaning-robots": {
+    "de": ["Poolroboter", "Schwimmbadroboter"],
+    "fr": ["robot de piscine", "robots nettoyeurs de piscine"],
+    "en": ["robotic pool cleaner", "pool cleaning robots"],
+    "feature_terms": {
+      "de": {"cordless": "kabellos", "waterline": "Wasserlinie", "remote control": "Fernbedienung"},
+      "fr": {"cordless": "sans fil", "waterline": "ligne d’eau", "remote control": "télécommande"}
+    }
+  }
+}

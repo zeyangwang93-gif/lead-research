@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
+from sources import SourceSnapshot
+
 BusinessType = Literal[
     "importer", "distributor", "wholesaler", "retailer", "brand",
     "manufacturer", "service", "other", "unknown",
@@ -39,6 +41,10 @@ class ProductProfile(BaseModel):
     category: ProfileText | None = None
     keywords: list[ProfileText] = Field(default_factory=list)
     specifications: dict[ProfileText, ProfileText] = Field(default_factory=dict)
+    aliases: list[ProfileText] = Field(default_factory=list)
+    category_aliases: list[ProfileText] = Field(default_factory=list)
+    # Explicit out-of-series qualifiers in the same product phrase (e.g. a different application).
+    series_exclusions: list[ProfileText] = Field(default_factory=list)
     customization_capabilities: list[ProfileText] = Field(default_factory=list)
 
 
@@ -84,24 +90,29 @@ class Evidence(BaseModel):
     quote: str = Field(description="网页原文片段，逐字摘录，不超过 30 个词")
 
 
-class CompanyProfile(BaseModel):
+class CompanyDraft(BaseModel):
     """LLM 输出的结构。联系邮箱不让模型生成，由正则从网页提取，避免编造。"""
     company_name: str | None
     country: str | None
     business_type: BusinessType
     main_products: list[str]
     imports_from_abroad: bool | None = Field(description="有直接证据才填 true/false，否则 null")
-    match_score: int = Field(ge=0, le=100)
-    match_reasons: list[str]
     risks: list[str] = Field(description="不确定因素或不匹配的信号")
     evidence: list[Evidence]
-    confidence: Literal["high", "medium", "low"]
+
+
+
+class CompanyProfile(CompanyDraft):
+    """Historical reports can be deserialized. New runs publish a descriptive draft only."""
+    match_score: int | None = Field(default=None, ge=0, le=100)
+    confidence: Literal["high", "medium", "low"] | None = None
+    match_reasons: list[str] = Field(default_factory=list)
 
 
 class EvidenceCheck(BaseModel):
     total: int = 0
     bad_url: int = 0          # 引用了未抓取的页面，已删除
-    quote_not_found: int = 0  # 引文在原网页中找不到，保留但计数
+    quote_not_found: int = 0  # 引文在原网页中找不到，已删除
 
 
 class ResearchResult(BaseModel):
@@ -114,6 +125,8 @@ class ResearchResult(BaseModel):
     profile: CompanyProfile | None = None
     contact_emails: list[str] = []
     pages_fetched: list[str] = []
+    page_sources: list[SourceSnapshot] = Field(default_factory=list)
+    recommendation_status: Literal["requires_review"] = "requires_review"
     fetch_errors: list[str] = []
     evidence_check: EvidenceCheck | None = None
     error: str | None = None
@@ -122,5 +135,5 @@ class ResearchResult(BaseModel):
     output_tokens: int = 0
     llm_attempts: int = 0  # 模型调用次数，0 表示没调用过
     unknown_usage_attempts: int = 0  # 有未报告用量的调用时，tokens 和 cost 仅包含已知部分
-    cost: float = 0.0
+    cost: float | None = None
     latency_s: float = 0.0

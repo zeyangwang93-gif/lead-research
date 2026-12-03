@@ -12,6 +12,9 @@
       "name": "紧凑型 LED 筒灯",
       "category": "室内照明",
       "keywords": ["LED downlight", "spot encastré"],
+      "category_aliases": ["indoor lighting", "éclairage intérieur", "Innenbeleuchtung"],
+      "aliases": ["spot encastrable", "recessed downlight", "recessed spotlight", "Einbaustrahler", "Einbauspot"],
+      "series_exclusions": ["encastré sol", "encastrable sol", "encastre sol", "de sol", "extérieur", "ground light", "Bodeneinbaustrahler"],
       "specifications": {"功率": "9 W", "色温": "3000 K"}
     },
     {

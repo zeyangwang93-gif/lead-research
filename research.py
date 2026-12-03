@@ -1,9 +1,16 @@
 """单站调研。使用 --icp，或用 --supplier、--product、--mode 选择档案。"""
 import argparse
 import hashlib
+import json
 import time
 from pathlib import Path
 from uuid import uuid4
+from urllib.parse import urlsplit
+
+from sources import SourceSnapshot
+from facts import Claim
+from investigation import investigate
+from research_windows import ResearchBudget, ResearchQuestion
 
 import config
 from extractor import analyze
@@ -28,15 +35,23 @@ def save_result(result: ResearchResult, directory: Path) -> Path:
 
 
 def research_company(url: str, icp: ICP | ResearchContext, model: str | None = None,
-                     *, archive_diagnostics: bool = False, batch_dir: Path | None = None) -> ResearchResult:
+                     *, archive_diagnostics: bool = False, batch_dir: Path | None = None,
+                     questions: list[ResearchQuestion] | None = None,
+                     sources: list[SourceSnapshot] | None = None, facts: list[Claim] | None = None,
+                     budget: ResearchBudget | None = None) -> ResearchResult | dict:
     t0 = time.time()
     snapshot = icp.model_copy(deep=True)
+    if questions is not None:
+        return investigate(url, snapshot, questions, model=model, sources=sources or [], facts=facts or [],
+                           budget=budget or ResearchBudget(), root=batch_dir or Path("results/investigations"))
+    if sources is not None or facts is not None or budget is not None:
+        raise ValueError("调查来源、事实和预算需要配合明确的调查问题")
     url = normalize_url(url)
     if isinstance(snapshot, ResearchContext):
         supplier_id, product_id = snapshot.supplier_id, snapshot.product.product_id
         keywords = snapshot.product.keywords or [snapshot.product.name]
     else:
-        # 旧 ICP 无真实供应商和产品 ID；按档案内容归档，保留原评分口径。
+        # 旧 ICP 无真实供应商和产品 ID；按档案内容归档，保留诊断路径。
         supplier_id = "legacy"
         product_id = hashlib.sha256(snapshot.model_dump_json().encode("utf-8")).hexdigest()[:16]
         keywords = snapshot.product_keywords
@@ -48,6 +63,9 @@ def research_company(url: str, icp: ICP | ResearchContext, model: str | None = N
     usage = LLMUsage()
     try:
         fetched = fetch_site(url, keywords)
+        domain = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+        result.page_sources = [SourceSnapshot.from_page(domain, p.requested_url, p.url, p.title, p.text)
+                               for p in fetched.pages]
         result.pages_fetched = [p.url for p in fetched.pages]
         result.contact_emails = sorted(fetched.emails)
         result.fetch_errors = fetched.errors
@@ -68,7 +86,10 @@ def research_company(url: str, icp: ICP | ResearchContext, model: str | None = N
     result.input_tokens = usage.input_tokens
     result.output_tokens = usage.output_tokens
     result.unknown_usage_attempts = usage.unknown_usage_attempts
-    result.cost = config.estimate_cost(usage.input_tokens, usage.output_tokens)
+    if not usage.attempts:
+        result.cost = 0.0
+    elif config.PRICE_INPUT > 0 and config.PRICE_OUTPUT > 0 and not usage.unknown_usage_attempts:
+        result.cost = config.estimate_cost(usage.input_tokens, usage.output_tokens)
     result.latency_s = round(time.time() - t0, 2)
     if batch_dir is not None:
         save_result(result, directory)
@@ -83,9 +104,31 @@ def main():
     ap.add_argument("url")
     add_profile_arguments(ap)
     ap.add_argument("--model", default=None)
+    ap.add_argument("--question", action="append", metavar="TOPIC=QUESTION",
+                    help="可重复。topic 为 operator/channel/product/outsourcing/market/general")
+    ap.add_argument("--sources", type=Path, help="已有 SourceSnapshot JSON 数组")
+    ap.add_argument("--facts", type=Path, help="已有 Claim JSON 数组")
+    ap.add_argument("--budget", type=Path, help="ResearchBudget JSON 对象")
     args = ap.parse_args()
 
     context = resolve_cli_context(ap, args)
+    if args.question or args.sources or args.facts or args.budget:
+        if not args.question:
+            ap.error("请指定 --question")
+        try:
+            questions = []
+            for value in args.question:
+                topic, sep, question = value.partition("=")
+                questions.append(ResearchQuestion(topic=topic if sep else "general", text=question if sep else value))
+            sources = [SourceSnapshot.model_validate(s) for s in json.loads(args.sources.read_text("utf-8"))] if args.sources else []
+            facts = [Claim.model_validate(c) for c in json.loads(args.facts.read_text("utf-8"))] if args.facts else []
+            budget = ResearchBudget.model_validate_json(args.budget.read_bytes()) if args.budget else ResearchBudget()
+            result = research_company(args.url, context, args.model, questions=questions, sources=sources,
+                                      facts=facts, budget=budget)
+        except (OSError, ValueError, TypeError) as exc:
+            ap.error(f"调查参数无效 ({type(exc).__name__})")
+        print(f"已保存到 {Path(result['directory']) / 'result.json'}")
+        return
     result = research_company(args.url, context, args.model, archive_diagnostics=True)
     out = save_result(result, _run_dir(result))
     print(result.model_dump_json(indent=2))

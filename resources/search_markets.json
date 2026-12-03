@@ -1,0 +1,272 @@
+{
+  "markets": {
+    "DE": {
+      "label": "德国",
+      "name_prefix": "^(?:Firma|Anbieter|Betreiber|Company)\\s*:\\s*",
+      "name": "Deutschland",
+      "aliases": [
+        "Germany"
+      ],
+      "language": "de",
+      "forms": "GmbH(?:\\s*&\\s*Co\\.\\s*KG)?|AG|OHG|GbR|UG(?:\\s*\\(haftungsbeschränkt\\))?|KG|e\\.\\s*K\\.",
+      "legal_pages": [
+        "impressum",
+        "anbieterkennzeichnung",
+        "legal notice",
+        "legal disclosure"
+      ],
+      "vat": "(?:USt[\\s.\\-]*(?:IdNr|ID)|Umsatzsteuer[\\s-]*Identifikationsnummer|VAT(?:\\s+(?:ID|number))?)[\\s.:#-]*(DE\\s*\\d{9})(?!\\d)",
+      "registration": null,
+      "declaration": "\\b(betrieben (?:durch|von)|Inhaber(?:in)?|Vertreten durch|Geschäftsführer(?:in)?|Verantwortlich)\\b",
+      "tax": "\\bSteuer(?:nummer|[\\s.-]*Nr\\.?)\\s*:\\s*(?:Finanzamt\\s+[\\w /-]+?\\s+)?(\\d{2,4}/\\d{2,4}/\\d{3,6}|\\d{10,13})\\b",
+      "operator_address": {"postal": "\\b\\d{5}\\s+\\w+", "street": "(?:straße|strasse|weg|platz|gasse|allee|str\\.)\\s+\\d+"},
+      "court": "(?:Amtsgericht|Registergericht)\\s*:?\\s*(?:Amtsgericht\\s+)?([A-ZÄÖÜ][\\wäöüÄÖÜß-]+)",
+      "register": "\\b(HR[AB])\\s*(\\d{1,9}(?:\\s*[A-Z](?!\\w))?)\\b"
+    },
+    "FR": {
+      "label": "法国",
+      "name_prefix": "^(?:Éditeur|Raison sociale|Dénomination sociale)\\s*:\\s*",
+      "name": "France",
+      "aliases": [],
+      "language": "fr",
+      "forms": "SARL|SASU?|EURL|SA",
+      "leading_form": true,
+      "legal_pages": [
+        "mentions légales",
+        "mentions legales",
+        "mentions-legales",
+        "informations légales"
+      ],
+      "vat": "(?:TVA(?:\\s+intracommunautaire)?|VAT(?:\\s+(?:ID|number))?)[\\s.:#-]*(FR[A-Z\\d]{2}\\s*\\d{9})(?!\\w)",
+      "registration": "\\bSIREN[\\s.:#-]*(\\d{3}\\s?\\d{3}\\s?\\d{3})(?!\\s?\\d)",
+      "establishment_registration": "\\bSIRET[\\s.:#-]*(\\d{3}\\s?\\d{3}\\s?\\d{3})\\s?\\d{5}(?!\\d)"
+    },
+    "GB": {
+      "label": "英国",
+      "name_prefix": "^(?:Company|Registered name)\\s*:\\s*",
+      "name": "United Kingdom",
+      "aliases": [
+        "UK",
+        "Great Britain"
+      ],
+      "language": "en",
+      "forms": "Ltd\\.?|Limited|PLC|LLP",
+      "legal_pages": [
+        "legal notice",
+        "company information",
+        "company details",
+        "legal disclosure",
+        "legal-notice"
+      ],
+      "vat": "VAT(?:\\s+(?:ID|number))?[\\s.:#-]*(GB\\s*\\d{9})(?!\\w)",
+      "registration": "\\b(?:company|registration|registered in (?:England and Wales|Scotland))\\s*(?:number|no\\.?)\\s*[:#-]?\\s*((?:[A-Z]{2}|\\d{2})\\d{6})(?!\\w)"
+    },
+    "US": {
+      "label": "美国",
+      "name": "United States",
+      "aliases": [
+        "USA",
+        "United States of America"
+      ],
+      "language": "en",
+      "forms": "LLC|Inc\\.?|Corporation",
+      "legal_pages": [
+        "legal notice",
+        "company information"
+      ],
+      "vat": null,
+      "registration": "\\bEIN[\\s.:#-]*(\\d{2}-\\d{7})(?!\\d)"
+    }
+  },
+  "languages": {
+    "de": {
+      "role_aliases": {
+        "retailer": [
+          "Fachhändler",
+          "Händler",
+          "Fachshop"
+        ],
+        "distributor": [
+          "Fachhändler",
+          "Fachberater"
+        ],
+        "wholesaler": [
+          "Großhändler",
+          "Grosshandel"
+        ]
+      },
+      "roles": {
+        "importer": "Importeur",
+        "wholesaler": "Großhandel",
+        "dealer": "Fachhändler",
+        "online": "Fachshop",
+        "brand": "Marke",
+        "retailer": "Einzelhändler",
+        "manufacturer": "Hersteller",
+        "distributor": "Vertriebspartner"
+      },
+      "angles": [
+        "Produktdetail OR Sortiment OR kaufen",
+        "Fachverband OR Mitgliederverzeichnis"
+      ],
+      "contact": "Kontakt",
+      "signals": {
+        "sale": "kaufen|online bestellen|online.?shop|in den warenkorb",
+        "service": "reparatur",
+        "directory": "hersteller.{0,20}lieferanten|\\d+ firmen zu",
+        "guide": "kaufratgeber|kaufberatung|ratgeber",
+        "no_shipping": "kein(?:e[nr]?)? (?:Versand|Lieferung) nach",
+        "detail": "products?|produkte?|artikel|produktdetail",
+        "category": "collections|categories|category|kategorien?|sortiment"
+      }
+    },
+    "fr": {
+      "role_aliases": {
+        "retailer": [
+          "revendeur",
+          "boutique spécialisée"
+        ],
+        "distributor": [
+          "revendeur spécialisé"
+        ]
+      },
+      "roles": {
+        "importer": "importateur",
+        "wholesaler": "grossiste",
+        "dealer": "revendeur spécialisé",
+        "online": "boutique spécialisée",
+        "brand": "marque",
+        "retailer": "détaillant",
+        "manufacturer": "fabricant",
+        "distributor": "distributeur"
+      },
+      "angles": [
+        "fiche produit OR catalogue OR acheter",
+        "association professionnelle OR annuaire des adhérents"
+      ],
+      "contact": "contact",
+      "signals": {
+        "sale": "acheter|ajouter au panier|boutique en ligne",
+        "service": "service de r\\u00e9paration",
+        "directory": "annuaire des fournisseurs",
+        "guide": "guide d.achat",
+        "no_shipping": "ne livrons pas (?:en|au|aux)",
+        "detail": "produits?|articles?",
+        "category": "collections?|cat\\u00e9gories?"
+      }
+    },
+    "en": {
+      "role_aliases": {
+        "retailer": [
+          "specialist dealer",
+          "specialist online shop"
+        ],
+        "distributor": [
+          "authorized dealer",
+          "specialist dealer"
+        ]
+      },
+      "roles": {
+        "importer": "importer",
+        "wholesaler": "wholesaler",
+        "dealer": "specialist dealer",
+        "online": "specialist online shop",
+        "brand": "brand",
+        "retailer": "retailer",
+        "manufacturer": "manufacturer",
+        "distributor": "distributor"
+      },
+      "angles": [
+        "product details OR catalogue OR buy",
+        "trade association OR member directory"
+      ],
+      "contact": "contact",
+      "signals": {
+        "sale": "shop online|online.?shop|add to cart",
+        "service": "repair service",
+        "directory": "supplier directory",
+        "guide": "buying guide|how to choose",
+        "no_shipping": "do not ship to",
+        "detail": "products?",
+        "category": "categories|category|collections"
+      }
+    }
+  },
+  "roles": {
+    "进口商和批发商": {
+      "terms": [
+        "importer",
+        "wholesaler"
+      ],
+      "screen": [
+        "importer",
+        "wholesaler"
+      ],
+      "mode": "wholesale"
+    },
+    "进口商": {
+      "terms": [
+        "importer"
+      ],
+      "screen": [
+        "importer"
+      ],
+      "mode": "wholesale"
+    },
+    "批发商": {
+      "terms": [
+        "wholesaler"
+      ],
+      "screen": [
+        "wholesaler"
+      ],
+      "mode": "wholesale"
+    },
+    "专业经销商": {
+      "terms": [
+        "dealer"
+      ],
+      "screen": [
+        "distributor",
+        "retailer"
+      ],
+      "mode": "brand_distribution"
+    },
+    "专业电商": {
+      "terms": [
+        "online"
+      ],
+      "screen": [
+        "retailer"
+      ],
+      "mode": "brand_distribution"
+    },
+    "品牌商": {
+      "terms": [
+        "brand"
+      ],
+      "screen": [
+        "brand"
+      ],
+      "mode": "oem"
+    },
+    "分销商": {
+      "terms": [
+        "distributor"
+      ],
+      "screen": [
+        "distributor"
+      ],
+      "mode": "brand_distribution"
+    },
+    "零售商": {
+      "terms": [
+        "retailer"
+      ],
+      "screen": [
+        "retailer"
+      ],
+      "mode": "wholesale"
+    }
+  }
+}

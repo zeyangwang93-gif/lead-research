@@ -72,21 +72,25 @@ def _inline_refs(schema: dict) -> dict:
 
 
 def call_structured(system: str, user: str, tool_name: str, tool_desc: str,
-                    schema: dict, model: str | None = None, max_tokens: int = 2000) -> LLMResult:
+                    schema: dict, model: str | None = None, max_tokens: int = 2000, *, http_client=None) -> LLMResult:
     schema = _inline_refs(schema)
     model = model or config.MODEL
     if config.PROVIDER == "anthropic":
-        return _anthropic(system, user, tool_name, tool_desc, schema, model, max_tokens)
+        return _anthropic(system, user, tool_name, tool_desc, schema, model, max_tokens, http_client)
     if config.PROVIDER == "openai_compat":
-        return _openai_compat(system, user, tool_name, tool_desc, schema, model, max_tokens)
+        return _openai_compat(system, user, tool_name, tool_desc, schema, model, max_tokens, http_client)
     raise ValueError(f"未知的 LLM_PROVIDER: {config.PROVIDER}")
 
 
-def _anthropic(system, user, name, desc, schema, model, max_tokens) -> LLMResult:
+def _anthropic(system, user, name, desc, schema, model, max_tokens, http_client=None) -> LLMResult:
     import anthropic
-    if "anthropic" not in _clients:
-        _clients["anthropic"] = anthropic.Anthropic()
-    resp = _clients["anthropic"].messages.create(
+    if http_client is not None:
+        client = anthropic.Anthropic(max_retries=0, http_client=http_client)
+    elif "anthropic" not in _clients:
+        _clients["anthropic"] = anthropic.Anthropic(max_retries=0)
+    if http_client is None:
+        client = _clients["anthropic"]
+    resp = client.messages.create(
         model=model,
         max_tokens=max_tokens,
         temperature=config.LLM_TEMPERATURE,
@@ -106,17 +110,25 @@ def _anthropic(system, user, name, desc, schema, model, max_tokens) -> LLMResult
                      json.dumps(block.input, ensure_ascii=False), resp.stop_reason or "")
 
 
-def _openai_compat(system, user, name, desc, schema, model, max_tokens) -> LLMResult:
+def _openai_compat(system, user, name, desc, schema, model, max_tokens, http_client=None) -> LLMResult:
     from openai import OpenAI
-    if "openai" not in _clients:
-        _clients["openai"] = OpenAI(base_url=config.OPENAI_BASE_URL)
-    resp = _clients["openai"].chat.completions.create(
+    if http_client is not None:
+        client = OpenAI(base_url=config.OPENAI_BASE_URL, max_retries=0, http_client=http_client)
+    elif "openai" not in _clients:
+        _clients["openai"] = OpenAI(base_url=config.OPENAI_BASE_URL, max_retries=0)
+    if http_client is None:
+        client = _clients["openai"]
+    options = {}
+    if model == "deepseek-flash":
+        options["extra_body"] = {"thinking": {"type": "disabled"}}
+    resp = client.chat.completions.create(
         model=model,
         max_tokens=max_tokens,
         temperature=config.LLM_TEMPERATURE,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
         tools=[{"type": "function", "function": {"name": name, "description": desc, "parameters": schema}}],
         tool_choice={"type": "function", "function": {"name": name}},
+        **options,
     )
     msg = resp.choices[0].message
     usage = getattr(resp, "usage", None)

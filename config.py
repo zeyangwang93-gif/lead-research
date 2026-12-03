@@ -1,7 +1,8 @@
 import os
 from dotenv import load_dotenv
 
-load_dotenv()
+if os.getenv("LEAD_RESEARCH_WEB_UI") != "1":
+    load_dotenv()
 
 PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")  # anthropic | openai_compat
 MODEL = os.getenv("LLM_MODEL", "claude-sonnet-5-5")

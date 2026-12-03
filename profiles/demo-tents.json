@@ -18,7 +18,10 @@
     {
       "product_id": "compact",
       "name": "轻量徒步帐篷",
+      "category": "露营帐篷",
+      "category_aliases": ["camping tent", "inflatable tent", "family tent", "tent", "Campingzelt", "Campingzelte", "Zelte", "tente de camping", "tente"],
       "keywords": ["backpacking tent"],
+      "aliases": ["trekking tent", "hiking tent", "Trekkingzelt", "Trekkingzelte", "Trekkingzelten", "Wanderzelt", "Wanderzelte", "tente de randonnée", "tente de trekking"],
       "specifications": {"重量": "1.8 kg"}
     }
   ]
